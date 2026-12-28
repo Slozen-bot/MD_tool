@@ -62,6 +62,7 @@ async fn open_file(app: tauri::AppHandle, state: tauri::State<'_, ApprovedPaths>
         .dialog()
         .file()
         .add_filter("Markdown", &["md", "markdown"])
+        .add_filter("文本文件", &["txt", "text"])
         .blocking_pick_file();
 
     match file {
@@ -127,6 +128,7 @@ async fn save_file_dialog(app: tauri::AppHandle, content: String, state: tauri::
         .dialog()
         .file()
         .add_filter("Markdown", &["md", "markdown"])
+        .add_filter("文本文件", &["txt", "text"])
         .blocking_save_file();
 
     match file {

@@ -426,16 +426,56 @@ function splitParagraphs(markdown) {
 }
 
 // ==============================
+// 纯文本文件支持（.txt / .text）
+// ==============================
+
+function isPlainTextPath(filePath) {
+  return typeof filePath === 'string' && /\.(txt|text)$/i.test(filePath)
+}
+
+function isPlainTextTab() {
+  return !!(TabManager.activeTab && isPlainTextPath(TabManager.activeTab.filePath))
+}
+
+// ==============================
 // 渲染所有内容
 // ==============================
+
+function createPlainTextBlock(text) {
+  const block = document.createElement('div')
+  block.className = 'wysiwyg-block plain-text-block'
+  block.setAttribute('data-source', text)
+  block.setAttribute('data-index', '0')
+  if (text === '') {
+    block.classList.add('wysiwyg-empty')
+    block.textContent = '开始输入文本...'
+  } else {
+    block.textContent = text
+  }
+  block.addEventListener('click', onBlockClick)
+  return block
+}
 
 function renderAll(markdown) {
   if (TabManager.activeTab) {
     TabManager.activeTab.markdownContent = markdown
   }
   const container = document.getElementById('wysiwyg-editor')
-  const paragraphs = splitParagraphs(markdown)
   container.innerHTML = ''
+
+  // 纯文本文件不做 Markdown 解析，按原样保留换行与空白
+  if (isPlainTextTab()) {
+    container.appendChild(createPlainTextBlock(markdown))
+    buildToc()
+    updateStatusBar()
+    updateTocActive()
+    if (isSplitMode) {
+      document.getElementById('raw-textarea').value = markdown
+    }
+    return
+  }
+
+  const paragraphs = splitParagraphs(markdown)
 
   if (paragraphs.length === 0) {
     const emptyBlock = document.createElement('div')
@@ -521,6 +561,18 @@ function onBlockClick(e) {
 
   textarea.addEventListener('blur', () => {
     const newSource = textarea.value
+
+    if (isPlainTextTab()) {
+      markdownContent = newSource
+      const newBlock = createPlainTextBlock(newSource)
+      textarea.replaceWith(newBlock)
+      buildToc()
+      updateStatusBar()
+      updateTocActive()
+      setStatusMode('预览模式')
+      return
+    }
+
     const idx = parseInt(textarea.getAttribute('data-index'))
     const paragraphs = splitParagraphs(markdownContent)
     paragraphs[idx] = newSource
@@ -579,8 +631,16 @@ function getCurrentMarkdown() {
   }
 
   const container = document.getElementById('wysiwyg-editor')
-  const blocks = container.querySelectorAll('.wysiwyg-block')
   const activeTextarea = container.querySelector('.wysiwyg-edit')
+
+  // 纯文本文件：内容即单个纯文本块，不做段落重组，避免丢失原始换行
+  if (isPlainTextTab()) {
+    if (activeTextarea) return activeTextarea.value
+    const block = container.querySelector('.wysiwyg-block')
+    return block ? block.getAttribute('data-source') : ''
+  }
+
+  const blocks = container.querySelectorAll('.wysiwyg-block')
 
   const parts = []
   const blockList = Array.from(blocks)
@@ -826,6 +886,8 @@ async function saveFile() {
     const result = await invoke('save_file_dialog', { content })
     if (result.success && result.filePath) {
       updateFilePath(result.filePath)
+      // 另存为可能切换文件类型（如 .md → .txt），按新类型重新渲染
+      renderAll(content)
       TabManager.clearTabModified(TabManager.activeTabId)
       showToast('文件已保存', 'success')
     } else if (!result.success && result.error) {
@@ -886,8 +948,18 @@ function onRawInput() {
     const md = document.getElementById('raw-textarea').value
     markdownContent = md
     const container = document.getElementById('wysiwyg-editor')
-    const paragraphs = splitParagraphs(md)
     container.innerHTML = ''
+
+    if (isPlainTextTab()) {
+      container.appendChild(createPlainTextBlock(md))
+      buildToc()
+      updateStatusBar()
+      updateTocActive()
+      markModified()
+      return
+    }
+
+    const paragraphs = splitParagraphs(md)
     paragraphs.forEach((para, index) => {
       const block = document.createElement('div')
       block.className = 'wysiwyg-block'
@@ -957,7 +1029,17 @@ function toggleFocusMode() {
 // 格式化工具栏 — 在当前编辑 textarea 中插入
 // ==============================
 
+// 纯文本文件不支持 Markdown 格式化
+function ensureMarkdownFormatting() {
+  if (isPlainTextTab()) {
+    showToast('纯文本文件不支持 Markdown 格式化', 'info')
+    return false
+  }
+  return true
+}
+
 function insertFormat(before, after = '') {
+  if (!ensureMarkdownFormatting()) return
   const textarea = document.querySelector('.wysiwyg-edit')
   if (!textarea) {
     showToast('请先点击一个段落进行编辑', 'info')
@@ -980,6 +1062,7 @@ function insertFormat(before, after = '') {
 }
 
 function insertLine(prefix) {
+  if (!ensureMarkdownFormatting()) return
   const textarea = document.querySelector('.wysiwyg-edit')
   if (!textarea) {
     showToast('请先点击一个段落进行编辑', 'info')
@@ -1015,6 +1098,7 @@ document.getElementById('tb-codeblock').addEventListener('click', () => insertFo
 document.getElementById('tb-quote').addEventListener('click', () => insertLine('> '))
 document.getElementById('tb-link').addEventListener('click', () => insertFormat('[', '](url)'))
 document.getElementById('tb-table').addEventListener('click', () => {
+  if (!ensureMarkdownFormatting()) return
   const textarea = document.querySelector('.wysiwyg-edit')
   if (!textarea) { showToast('请先点击一个段落进行编辑', 'info'); return }
   const table = '\n| 列1 | 列2 | 列3 |\n| --- | --- | --- |\n| 内容 | 内容 | 内容 |\n'
@@ -1025,6 +1109,7 @@ document.getElementById('tb-table').addEventListener('click', () => {
   textarea.dispatchEvent(new Event('input'))
 })
 document.getElementById('tb-hr').addEventListener('click', () => {
+  if (!ensureMarkdownFormatting()) return
   const textarea = document.querySelector('.wysiwyg-edit')
   if (!textarea) { showToast('请先点击一个段落进行编辑', 'info'); return }
   const start = textarea.selectionStart
@@ -1153,9 +1238,11 @@ document.getElementById('menu-save-file').addEventListener('click', async () => 
 
 document.getElementById('menu-save-as').addEventListener('click', async () => {
   document.querySelectorAll('.menu-item').forEach(m => m.classList.remove('open'))
-  const result = await invoke('save_file_dialog', { content: getCurrentMarkdown() })
+  const content = getCurrentMarkdown()
+  const result = await invoke('save_file_dialog', { content })
   if (result.success && result.filePath) {
     updateFilePath(result.filePath)
+    renderAll(content)
     TabManager.clearTabModified(TabManager.activeTabId)
     showToast('文件已另存为', 'success')
   } else if (!result.success && result.error) {

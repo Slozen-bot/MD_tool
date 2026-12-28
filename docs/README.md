@@ -90,7 +90,8 @@ MD_tool/
 │   ├── build-hljs.js          # 打包 highlight.js 核心 + 21 语言为浏览器 IIFE
 │   └── build-tauri-api.js     # esbuild 打包 @tauri-apps/api 为 window.__TAURI_API__
 ├── __tests__/
-│   └── fileTree.test.js       # FileTree 单元测试（jsdom，14 个用例）
+│   ├── fileTree.test.js       # FileTree 单元测试（jsdom，14 个用例）
+│   └── textFile.test.js       # 纯文本文件（.txt/.text）支持测试（jsdom，5 个用例）
 ├── assets/                    # 图标素材（icon.png / icon.svg）
 ├── .cospec/                   # 历史变更记录（提案/任务/规格，见 §4）
 ├── .roo/                      # ⚠️ 遗留规则目录（原 Electron 项目规则，内容已过时，仅供参考）
@@ -185,6 +186,7 @@ MD_tool/
 ### 4.11 测试计划（test-plans/test-plan-filetree）
 
 - FileTree 模块单元测试计划，落地为 `__tests__/fileTree.test.js`（14 个用例，全部通过）
+- 纯文本文件支持测试落地为 `__tests__/textFile.test.js`（5 个用例，全部通过）
 
 ---
 
@@ -295,9 +297,9 @@ window.markdownContent  // 读写 TabManager.activeTab.markdownContent
 
 | 命令 | 参数 | 返回 | 说明 |
 |------|------|------|------|
-| `open_file` | — | `OpenFileResult { canceled, filePath, content }` | 打开文件对话框（过滤 .md/.markdown），读取内容；成功后**记录批准路径**（父目录加入白名单） |
+| `open_file` | — | `OpenFileResult { canceled, filePath, content }` | 打开文件对话框（过滤 .md/.markdown/.txt/.text），读取内容；成功后**记录批准路径**（父目录加入白名单） |
 | `save_file` | `filePath, content` | `SaveResult { success, filePath, error }` | 写入指定路径；**需路径在白名单内**，否则返回错误 |
-| `save_file_dialog` | `content` | `SaveResult` | 另存为对话框；成功后记录批准路径 |
+| `save_file_dialog` | `content` | `SaveResult` | 另存为对话框（Markdown / 文本文件）；成功后记录批准路径 |
 | `export_html` | `content` | `SaveResult` | 保存对话框（.html）写出内容（**无路径白名单校验**，内容需前端已消毒） |
 | `open_folder` | — | `Option<String>` | 打开文件夹对话框；成功后记录批准路径 |
 | `get_folder_tree` | `path` | `Vec<FileTreeNode>` | 递归获取目录树（**最大深度 10 层**）；需路径在白名单内 |
@@ -399,8 +401,8 @@ heading.id = text
 
 - 框架：Jest + `@jest-environment jsdom`
 - 运行：`npm test`（必须带 `--experimental-vm-modules`，已在 package.json scripts 中配置）
-- 现状：`__tests__/fileTree.test.js` 覆盖 FileTree 的 `render` / `toggleFolder` / `openFile` / `load`，共 **14 个用例全部通过**
-- 说明：测试文件内**重新定义**了 FileTree 逻辑（renderer.js 依赖 Tauri 全局对象无法直接导入），并在 `beforeEach` 中模拟 `invoke` / `TabManager` / `showToast`
+- 现状：`__tests__/fileTree.test.js` 覆盖 FileTree 的 `render` / `toggleFolder` / `openFile` / `load`；`__tests__/textFile.test.js` 覆盖纯文本路径识别、纯文本渲染/编辑与另存为切换类型，共 **19 个用例全部通过**
+- 说明：`fileTree.test.js` 在测试文件内**重新定义**了 FileTree 逻辑（renderer.js 依赖 Tauri 全局对象无法直接导入）；`textFile.test.js` 通过加载 `index.html` 与 `renderer.js` 并 stub `window.__TAURI_API__` / `marked` / `hljs` / `DOMPurify` 验证真实逻辑
 - 新增测试：放在 `__tests__/` 下或以 `.test.js` 命名，使用 `@jest-environment jsdom` 注释
 
 ---

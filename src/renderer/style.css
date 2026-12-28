@@ -812,6 +812,14 @@ body {
   color: var(--text-muted);
 }
 
+/* 纯文本文件（.txt / .text）：保留原始空白与换行 */
+.plain-text-block {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  font-family: 'Cascadia Code', 'JetBrains Mono', 'Fira Code', 'Consolas', monospace;
+  font-size: 14px;
+}
+
 .wysiwyg-edit {
   display: block;
   max-width: 860px;
