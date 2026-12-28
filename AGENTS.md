@@ -32,7 +32,8 @@ MD_tool/
 │   ├── build-hljs.js        # 打包 highlight.js 为浏览器 IIFE 格式
 │   └── build-tauri-api.js   # 打包 @tauri-apps/api 为 IIFE 格式（esbuild）
 ├── __tests__/               # Jest 测试目录
-│   └── fileTree.test.js     # FileTree 单元测试（jsdom 环境）
+│   ├── fileTree.test.js     # FileTree 单元测试（jsdom 环境）
+│   └── textFile.test.js     # 纯文本文件（.txt/.text）支持测试（jsdom 环境）
 ├── dist/                    # Tauri 构建输出
 └── .roo/                    # ⚠️ 遗留规则目录（原 Electron 项目，内容已过时，仅供参考）
 ```
@@ -152,9 +153,9 @@ pub struct FileTreeNode {
 
 | 命令 | 说明 |
 |------|------|
-| `open_file` | 打开文件对话框并读取 Markdown 文件 |
+| `open_file` | 打开文件对话框并读取 Markdown / 文本文件（.md/.markdown/.txt/.text） |
 | `save_file` | 保存内容到指定路径（需路径在白名单中） |
-| `save_file_dialog` | 另存为对话框 |
+| `save_file_dialog` | 另存为对话框（Markdown / 文本文件） |
 | `export_html` | 导出 HTML 文件（无路径校验） |
 | `open_folder` | 打开文件夹对话框，将路径加入白名单 |
 | `get_folder_tree` | 递归获取文件夹树（最多 10 层深度） |
